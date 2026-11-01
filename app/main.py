@@ -1,15 +1,20 @@
+from operator import and_
+
 from fastapi import FastAPI, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 
 from app.database import get_db
 from app.models import Video, Campaign, CampaignVideo
-from app.schemas.video import VideoResponse, VideoCreate, VideoUpdate
+from app.schemas.video import (VideoResponse, VideoCreate,
+                               VideoUpdate, VideoStatusUpdate)
 from app.schemas.campaign import (CampaignResponse,
                                   CampaignCreate,
                                   CampaignVideoAdd,
                                   CampaignDetailResponse,
-                                  CampaignUpdate)
+                                  CampaignUpdate,
+                                  CampaignStatusUpdate
+                                  )
 
 app = FastAPI(
     title="Stroll Splash API",
@@ -79,7 +84,7 @@ def update_video(id: int, data: VideoUpdate, db: Session = Depends(get_db)):
     return video
 
 
-@app.delete("/videos/{id}")
+@app.delete("/videos/{id}", status_code=204)
 def delete_video(id: int, db: Session = Depends(get_db)):
     stmt = select(Video).where(Video.id == id)
     video = db.scalar(stmt)
@@ -155,7 +160,8 @@ def add_videos(data: CampaignVideoAdd, id: int, db: Session = Depends(get_db)):
     if existing_videos:
         raise HTTPException(
             status_code=409,
-            detail="One or more videos have already been added to this campaign"
+            detail="One or more videos have"
+                   "already been added to this campaign"
         )
 
     for video in videos:
@@ -166,7 +172,7 @@ def add_videos(data: CampaignVideoAdd, id: int, db: Session = Depends(get_db)):
     return campaign
 
 
-@app.get("/campaign/{id}", response_model=CampaignDetailResponse)
+@app.get("/campaigns/{id}", response_model=CampaignDetailResponse)
 def get_campaign(id: int, db: Session = Depends(get_db)):
     stmt = select(Campaign).where(Campaign.id == id)
     campaign = db.scalar(stmt)
@@ -192,11 +198,8 @@ def get_campaign(id: int, db: Session = Depends(get_db)):
 
 
 @app.put("/campaigns/{id}", response_model=CampaignResponse)
-def update_campaign(
-        id: int,
-        data: CampaignUpdate,
-        db: Session = Depends(get_db)
-):
+def update_campaign(id: int, data: CampaignUpdate,
+                    db: Session = Depends(get_db)):
     stmt = select(Campaign).where(Campaign.id == id)
     campaign = db.scalar(stmt)
 
@@ -214,3 +217,72 @@ def update_campaign(
     db.refresh(campaign)
 
     return campaign
+
+
+@app.patch("/campaigns/{id}/status", response_model=CampaignResponse)
+def update_campaign_status(
+        id: int,
+        data: CampaignStatusUpdate,
+        db: Session = Depends(get_db)
+):
+    stmt = select(Campaign).where(Campaign.id == id)
+    campaign = db.scalar(stmt)
+
+    if campaign is None:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+
+    campaign.status = data.status
+
+    db.commit()
+    db.refresh(campaign)
+
+    return campaign
+
+
+@app.patch("/videos/{id}/status", response_model=VideoResponse)
+def update_video_status(id: int, data: VideoStatusUpdate,
+                        db: Session = Depends(get_db)):
+    stmt = select(Video).where(Video.id == id)
+    video = db.scalar(stmt)
+
+    if video is None:
+        raise HTTPException(status_code=404, detail="Video not found")
+
+    video.status = data.status
+
+    db.commit()
+    db.refresh(video)
+
+    return video
+
+
+@app.delete("/campaigns/{id}", status_code=204)
+def delete_campaign(id: int, db: Session = Depends(get_db)):
+    stmt = select(Campaign).where(Campaign.id == id)
+    campaign = db.scalar(stmt)
+
+    if campaign is None:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+
+    db.delete(campaign)
+    db.commit()
+
+
+@app.delete("/campaigns/{id}/videos/{video_id}", status_code=204)
+def delete_campaign_video(id: int, video_id: int,
+                          db: Session = Depends(get_db)):
+
+    stmt = (select(CampaignVideo)
+            .where(CampaignVideo.campaign_id == id,
+                   CampaignVideo.video_id == video_id)
+            )
+    association = db.scalar(stmt)
+
+    if association is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Video is not associated with this campaign"
+        )
+
+    db.delete(association)
+    db.commit()

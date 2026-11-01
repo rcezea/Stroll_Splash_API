@@ -53,3 +53,7 @@ class CampaignDetailResponse(CampaignResponse):
     start_date: datetime
     end_date: datetime
     videos: list[VideoResponse]
+
+
+class CampaignStatusUpdate(BaseModel):
+    status: CampaignStatus

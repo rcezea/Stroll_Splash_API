@@ -44,4 +44,6 @@ class Video(Base):
                       server_default=func.now())
     )
     campaign_videos: Mapped[list["CampaignVideo"]] = (
-        relationship(back_populates="video"))
+        relationship(back_populates="video",
+                     cascade="all, delete,delete-orphan")
+    )

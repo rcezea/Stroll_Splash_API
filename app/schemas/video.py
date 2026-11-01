@@ -22,3 +22,7 @@ class VideoCreate(BaseModel):
 class VideoUpdate(BaseModel):
     title: str
     url: str
+
+
+class VideoStatusUpdate(BaseModel):
+    status: VideoStatus
