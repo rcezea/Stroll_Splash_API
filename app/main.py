@@ -6,15 +6,21 @@ from sqlalchemy import select
 
 from app.database import get_db
 from app.models import Video, Campaign, CampaignVideo
-from app.schemas.video import (VideoResponse, VideoCreate,
-                               VideoUpdate, VideoStatusUpdate)
-from app.schemas.campaign import (CampaignResponse,
-                                  CampaignCreate,
-                                  CampaignVideoAdd,
-                                  CampaignDetailResponse,
-                                  CampaignUpdate,
-                                  CampaignStatusUpdate
-                                  )
+from app.services.splash_select import get_splash_video
+from app.schemas.video import (
+    VideoResponse,
+    VideoCreate,
+    VideoUpdate,
+    VideoStatusUpdate
+)
+from app.schemas.campaign import (
+    CampaignResponse,
+    CampaignCreate,
+    CampaignVideoAdd,
+    CampaignDetailResponse,
+    CampaignUpdate,
+    CampaignStatusUpdate
+)
 
 app = FastAPI(
     title="Stroll Splash API",
@@ -286,3 +292,15 @@ def delete_campaign_video(id: int, video_id: int,
 
     db.delete(association)
     db.commit()
+
+
+@app.get("/splash", response_model=VideoResponse)
+def get_splash(db: Session = Depends(get_db)):
+    video = get_splash_video(db)
+
+    if video is None:
+        raise HTTPException(
+            status_code=404,
+            detail="No splash video is currently available"
+        )
+    return video
