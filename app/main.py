@@ -7,6 +7,7 @@ from sqlalchemy import select
 from app.database import get_db
 from app.models import Video, Campaign, CampaignVideo
 from app.services.splash_select import get_splash_video
+from app.services.query_handlers import get_video_or_404, get_campaign_or_404
 from app.schemas.video import (
     VideoResponse,
     VideoCreate,
@@ -59,27 +60,12 @@ def post_videos(data: VideoCreate, db: Session = Depends(get_db)):
 
 @app.get("/videos/{id}", response_model=VideoResponse)
 def get_video(id: int, db: Session = Depends(get_db)):
-    stmt = select(Video).where(Video.id == id)
-    video = db.scalar(stmt)
-
-    if video is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Video not found"
-        )
-
-    return video
+    return get_video_or_404(db=db, id=id)
 
 
 @app.put("/videos/{id}", response_model=VideoResponse)
 def update_video(id: int, data: VideoUpdate, db: Session = Depends(get_db)):
-    stmt = select(Video).where(Video.id == id)
-    video = db.scalar(stmt)
-    if video is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Video not found"
-        )
+    video = get_video_or_404(db=db, id=id)
 
     video.title = data.title
     video.url = data.url
@@ -92,8 +78,7 @@ def update_video(id: int, data: VideoUpdate, db: Session = Depends(get_db)):
 
 @app.delete("/videos/{id}", status_code=204)
 def delete_video(id: int, db: Session = Depends(get_db)):
-    stmt = select(Video).where(Video.id == id)
-    video = db.scalar(stmt)
+    video = get_video_or_404(db=db, id=id)
 
     if video is None:
         raise HTTPException(
@@ -133,14 +118,7 @@ def add_videos(data: CampaignVideoAdd, id: int, db: Session = Depends(get_db)):
             detail="No videos were provided"
         )
 
-    stmt = select(Campaign).where(Campaign.id == id)
-    campaign = db.scalar(stmt)
-
-    if campaign is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Campaign not found"
-        )
+    campaign = get_campaign_or_404(db=db, id=id)
 
     stmt = select(Video).where(Video.id.in_(data.video_ids))
     videos = db.scalars(stmt).all()
@@ -180,14 +158,7 @@ def add_videos(data: CampaignVideoAdd, id: int, db: Session = Depends(get_db)):
 
 @app.get("/campaigns/{id}", response_model=CampaignDetailResponse)
 def get_campaign(id: int, db: Session = Depends(get_db)):
-    stmt = select(Campaign).where(Campaign.id == id)
-    campaign = db.scalar(stmt)
-
-    if campaign is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Campaign not found"
-        )
+    campaign = get_campaign_or_404(db=db, id=id)
 
     return {
         "id": campaign.id,
@@ -206,15 +177,7 @@ def get_campaign(id: int, db: Session = Depends(get_db)):
 @app.put("/campaigns/{id}", response_model=CampaignResponse)
 def update_campaign(id: int, data: CampaignUpdate,
                     db: Session = Depends(get_db)):
-    stmt = select(Campaign).where(Campaign.id == id)
-    campaign = db.scalar(stmt)
-
-    if campaign is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Campaign not found"
-        )
-
+    campaign = get_campaign_or_404(db=db, id=id)
     campaign.title = data.title
     campaign.start_date = data.start_date
     campaign.end_date = data.end_date
@@ -226,17 +189,9 @@ def update_campaign(id: int, data: CampaignUpdate,
 
 
 @app.patch("/campaigns/{id}/status", response_model=CampaignResponse)
-def update_campaign_status(
-        id: int,
-        data: CampaignStatusUpdate,
-        db: Session = Depends(get_db)
-):
-    stmt = select(Campaign).where(Campaign.id == id)
-    campaign = db.scalar(stmt)
-
-    if campaign is None:
-        raise HTTPException(status_code=404, detail="Campaign not found")
-
+def update_campaign_status(id: int,data: CampaignStatusUpdate,
+        db: Session = Depends(get_db)):
+    campaign = get_campaign_or_404(db=db, id=id)
     campaign.status = data.status
 
     db.commit()
@@ -248,14 +203,8 @@ def update_campaign_status(
 @app.patch("/videos/{id}/status", response_model=VideoResponse)
 def update_video_status(id: int, data: VideoStatusUpdate,
                         db: Session = Depends(get_db)):
-    stmt = select(Video).where(Video.id == id)
-    video = db.scalar(stmt)
-
-    if video is None:
-        raise HTTPException(status_code=404, detail="Video not found")
-
+    video = get_video_or_404(db=db, id=id)
     video.status = data.status
-
     db.commit()
     db.refresh(video)
 
@@ -264,11 +213,7 @@ def update_video_status(id: int, data: VideoStatusUpdate,
 
 @app.delete("/campaigns/{id}", status_code=204)
 def delete_campaign(id: int, db: Session = Depends(get_db)):
-    stmt = select(Campaign).where(Campaign.id == id)
-    campaign = db.scalar(stmt)
-
-    if campaign is None:
-        raise HTTPException(status_code=404, detail="Campaign not found")
+    campaign = get_campaign_or_404(db=db, id=id)
 
     db.delete(campaign)
     db.commit()
