@@ -36,7 +36,7 @@ def check_campaign_videos(db: Session):
     return db.execute(stmt).scalars().all()
 
 
-def select_campaign_video(db: Session):
+def get_splash_video(db: Session):
     campaigns = check_campaign_videos(db)
 
     special_campaigns = [
@@ -72,7 +72,3 @@ def select_campaign_video(db: Session):
         return None
 
     return random.choice(videos)
-
-
-def get_splash_video(db: Session):
-    return  select_campaign_video(db)

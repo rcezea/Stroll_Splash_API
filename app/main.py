@@ -180,8 +180,8 @@ def update_campaign(id: int, data: CampaignUpdate,
 
 
 @app.patch("/campaigns/{id}/status", response_model=CampaignResponse)
-def update_campaign_status(id: int,data: CampaignStatusUpdate,
-        db: Session = Depends(get_db)):
+def update_campaign_status(id: int, data: CampaignStatusUpdate,
+                           db: Session = Depends(get_db)):
     campaign = get_campaign_or_404(db=db, id=id)
     campaign.status = data.status
 
@@ -208,7 +208,6 @@ def delete_campaign(id: int, db: Session = Depends(get_db)):
 @app.delete("/campaigns/{id}/videos/{video_id}", status_code=204)
 def delete_campaign_video(id: int, video_id: int,
                           db: Session = Depends(get_db)):
-
     stmt = (select(CampaignVideo)
             .where(CampaignVideo.campaign_id == id,
                    CampaignVideo.video_id == video_id)

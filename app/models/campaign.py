@@ -51,4 +51,3 @@ class Campaign(Base):
     campaign_videos: Mapped[list["CampaignVideo"]] = (
         relationship(back_populates="campaign",
                      cascade="all, delete, delete-orphan"))
-
