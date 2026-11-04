@@ -33,3 +33,9 @@ def get_campaign_or_404(db: Session, id: int):
         )
 
     return campaign
+
+
+def save_refresh(db: Session, obj):
+    db.commit()
+    db.refresh(obj)
+    return obj

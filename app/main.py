@@ -7,7 +7,10 @@ from sqlalchemy import select
 from app.database import get_db
 from app.models import Video, Campaign, CampaignVideo
 from app.services.splash_select import get_splash_video
-from app.services.query_handlers import get_video_or_404, get_campaign_or_404
+from app.services.query_handlers import (
+    get_video_or_404,
+    get_campaign_or_404,
+    save_refresh)
 from app.schemas.video import (
     VideoResponse,
     VideoCreate,
@@ -53,9 +56,7 @@ def get_videos(db: Session = Depends(get_db)):
 def post_videos(data: VideoCreate, db: Session = Depends(get_db)):
     video = Video(title=data.title, url=data.url)
     db.add(video)
-    db.commit()
-    db.refresh(video)
-    return video
+    return save_refresh(db, video)
 
 
 @app.get("/videos/{id}", response_model=VideoResponse)
@@ -70,10 +71,7 @@ def update_video(id: int, data: VideoUpdate, db: Session = Depends(get_db)):
     video.title = data.title
     video.url = data.url
 
-    db.commit()
-    db.refresh(video)
-
-    return video
+    return save_refresh(db, video)
 
 
 @app.delete("/videos/{id}", status_code=204)
@@ -105,9 +103,7 @@ def create_campaign(data: CampaignCreate, db: Session = Depends(get_db)):
         end_date=data.end_date
     )
     db.add(campaign)
-    db.commit()
-    db.refresh(campaign)
-    return campaign
+    return save_refresh(db, campaign)
 
 
 @app.post("/campaigns/{id}/videos", response_model=CampaignResponse)
@@ -118,16 +114,16 @@ def add_videos(data: CampaignVideoAdd, id: int, db: Session = Depends(get_db)):
             detail="No videos were provided"
         )
 
-    campaign = get_campaign_or_404(db=db, id=id)
-
-    stmt = select(Video).where(Video.id.in_(data.video_ids))
-    videos = db.scalars(stmt).all()
-
     if len(data.video_ids) != len(set(data.video_ids)):
         raise HTTPException(
             status_code=400,
             detail="Duplicate video IDs are not allowed"
         )
+
+    campaign = get_campaign_or_404(db=db, id=id)
+
+    stmt = select(Video).where(Video.id.in_(data.video_ids))
+    videos = db.scalars(stmt).all()
 
     if len(videos) != len(set(data.video_ids)):
         raise HTTPException(
@@ -138,7 +134,6 @@ def add_videos(data: CampaignVideoAdd, id: int, db: Session = Depends(get_db)):
         CampaignVideo.campaign_id == campaign.id,
         CampaignVideo.video_id.in_(data.video_ids)
     )
-
     existing_videos = db.scalars(stmt).all()
 
     if existing_videos:
@@ -151,9 +146,8 @@ def add_videos(data: CampaignVideoAdd, id: int, db: Session = Depends(get_db)):
     for video in videos:
         association = CampaignVideo(video_id=video.id, campaign_id=campaign.id)
         db.add(association)
-    db.commit()
-    db.refresh(campaign)
-    return campaign
+
+    return save_refresh(db, campaign)
 
 
 @app.get("/campaigns/{id}", response_model=CampaignDetailResponse)
@@ -182,10 +176,7 @@ def update_campaign(id: int, data: CampaignUpdate,
     campaign.start_date = data.start_date
     campaign.end_date = data.end_date
 
-    db.commit()
-    db.refresh(campaign)
-
-    return campaign
+    return save_refresh(db, campaign)
 
 
 @app.patch("/campaigns/{id}/status", response_model=CampaignResponse)
@@ -194,10 +185,7 @@ def update_campaign_status(id: int,data: CampaignStatusUpdate,
     campaign = get_campaign_or_404(db=db, id=id)
     campaign.status = data.status
 
-    db.commit()
-    db.refresh(campaign)
-
-    return campaign
+    return save_refresh(db, campaign)
 
 
 @app.patch("/videos/{id}/status", response_model=VideoResponse)
@@ -205,10 +193,8 @@ def update_video_status(id: int, data: VideoStatusUpdate,
                         db: Session = Depends(get_db)):
     video = get_video_or_404(db=db, id=id)
     video.status = data.status
-    db.commit()
-    db.refresh(video)
 
-    return video
+    return save_refresh(db, video)
 
 
 @app.delete("/campaigns/{id}", status_code=204)
