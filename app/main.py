@@ -10,7 +10,8 @@ from app.services.splash_select import get_splash_video
 from app.services.query_handlers import (
     get_video_or_404,
     get_campaign_or_404,
-    save_refresh)
+    save_refresh,
+    delete_and_commit)
 from app.schemas.video import (
     VideoResponse,
     VideoCreate,
@@ -83,9 +84,7 @@ def delete_video(id: int, db: Session = Depends(get_db)):
             status_code=404,
             detail="Video not found"
         )
-
-    db.delete(video)
-    db.commit()
+    delete_and_commit(db=db, obj=video)
 
 
 @app.get("/campaigns", response_model=list[CampaignResponse])
@@ -200,9 +199,7 @@ def update_video_status(id: int, data: VideoStatusUpdate,
 @app.delete("/campaigns/{id}", status_code=204)
 def delete_campaign(id: int, db: Session = Depends(get_db)):
     campaign = get_campaign_or_404(db=db, id=id)
-
-    db.delete(campaign)
-    db.commit()
+    delete_and_commit(db=db, obj=campaign)
 
 
 @app.delete("/campaigns/{id}/videos/{video_id}", status_code=204)
@@ -220,8 +217,7 @@ def delete_campaign_video(id: int, video_id: int,
             detail="Video is not associated with this campaign"
         )
 
-    db.delete(association)
-    db.commit()
+    delete_and_commit(db=db, obj=association)
 
 
 @app.get("/splash", response_model=VideoResponse)

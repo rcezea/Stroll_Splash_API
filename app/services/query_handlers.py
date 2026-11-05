@@ -2,8 +2,10 @@
 Separate Database Lookup Logic
 From Main Entry Point
 """
+import logging
 from fastapi import HTTPException
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.models import Video, Campaign
@@ -36,6 +38,24 @@ def get_campaign_or_404(db: Session, id: int):
 
 
 def save_refresh(db: Session, obj):
-    db.commit()
-    db.refresh(obj)
-    return obj
+    try:
+        db.commit()
+        db.refresh(obj)
+        return obj
+    except SQLAlchemyError:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="An error occurred. Please try again."
+        )
+
+
+def delete_and_commit(db: Session, obj):
+    try:
+        db.delete(obj)
+    except SQLAlchemyError:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="An error occurred. Please try again."
+        )
